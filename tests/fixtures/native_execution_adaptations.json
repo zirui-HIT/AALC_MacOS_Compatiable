@@ -651,6 +651,11 @@
       "reason": "2026-10-27 user reported wrong Mirror preset selection: iOS page-distance layout parameters only; preserve the original ordered-team loops and desktop/simulator distances.",
       "before": "\ndef _ordered_team_page_swipe_distance(page_index=None):\n    if not cfg.simulator:\n        return WINDOWS_ORDERED_TEAM_PAGE_SWIPE_DISTANCE\n    if getattr(cfg, \"simulator_type\", 10) == 0:\n        if page_index == ORDERED_TEAM_LAST_PAGE_INDEX:\n            return ORDERED_TEAM_LAST_PAGE_SWIPE_DISTANCE\n",
       "after": "\ndef _ordered_team_page_swipe_distance(page_index=None):\n    if not cfg.simulator:\n        return ImageUtils.layout(\n            \"teams.ordered_last_page_swipe_distance\"\n            if page_index == ORDERED_TEAM_LAST_PAGE_INDEX\n            else \"teams.ordered_page_swipe_distance\",\n            WINDOWS_ORDERED_TEAM_PAGE_SWIPE_DISTANCE,\n        )\n    if getattr(cfg, \"simulator_type\", 10) == 0:\n        if page_index == ORDERED_TEAM_LAST_PAGE_INDEX:\n            return ORDERED_TEAM_LAST_PAGE_SWIPE_DISTANCE\n"
+    },
+    {
+      "reason": "2026-11-24 user requested repair of false Mirror forfeit after missing iOS participant OCR. Adapt only PlayCover recognition to a fixed counter crop; only a corroborated low count returns False, unknown returns None to the unchanged original is-False guard. Preserve the five-person cutoff, task flow and other backends.",
+      "before": "def check_team():\n    # 至少还有5人可以战斗\n    sinner_nums = [f\"{a}/{b}\" for b in range(5, 10) for a in range(5, b + 1)]\n    if auto.find_element(sinner_nums, find_type=\"text\"):\n        return True\n    else:\n        return False",
+      "after": "def check_team():\n    if cfg.backend == \"playcover\":\n        from module.automation.team_count import check_team_survivors\n\n        return check_team_survivors(auto)\n    # 至少还有5人可以战斗\n    sinner_nums = [f\"{a}/{b}\" for b in range(5, 10) for a in range(5, b + 1)]\n    if auto.find_element(sinner_nums, find_type=\"text\"):\n        return True\n    else:\n        return False"
     }
   ],
   "tasks/base/retry_monitor.py": [
