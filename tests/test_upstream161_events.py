@@ -65,7 +65,7 @@ def test_color_stage_prevents_red_false_high_and_restores_low_frame(monkeypatch,
 
 
 def option_automation(markers, positions):
-    automation = Mock()
+    automation = Mock(screenshot=None)
 
     def find(path, find_type="image", **kwargs):
         if path.endswith("unknown_event.png"):

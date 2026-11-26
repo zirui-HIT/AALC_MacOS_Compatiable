@@ -98,19 +98,26 @@ class EventHandling:
         self.fallback_offset = (self.fallback_offset + 1) % self.SINNER_COUNT
         return True
 
-    def click_option_avoiding_unknown(self) -> bool:
+    def click_option_avoiding_unknown(self, *, recording_only=False) -> bool:
         """Use the official alternative-option rule without falling back to ???."""
-        unknown = auto.find_element("event/unknown_event.png")
-        if not unknown:
+        unknown = None if recording_only else auto.find_element("event/unknown_event.png")
+        unknowns = []
+        if unknown:
+            unknowns = auto.find_element("event/unknown_event.png", find_type="image_with_multiple_targets") or [unknown]
+        if cfg.backend == "playcover":
+            from tasks.event.cursed_gift import cursed_option_markers
+
+            unknowns = [*unknowns, *cursed_option_markers(auto, recording_only=recording_only)]
+        if not unknowns:
             return False
+        unknown = unknowns[0]
         positions = auto.find_element(
             "event/select_first_option_assets.png",
             find_type="image_with_multiple_targets",
             threshold=0.75,
         )
         if not positions:
-            raise BackendCancelled("单通事件未识别到可确认的安全选项，已停止任务")
-        unknowns = auto.find_element("event/unknown_event.png", find_type="image_with_multiple_targets") or [unknown]
+            raise BackendCancelled("事件未识别到可确认的安全选项，已停止任务")
         blocked = set()
         for marker in unknowns:
             above = [p for p in positions if p[1] <= marker[1]]
@@ -118,9 +125,9 @@ class EventHandling:
             blocked.add(tuple(owner))
         others = [p for p in positions if tuple(p) not in blocked]
         if not others:
-            raise BackendCancelled("单通事件只有“？？？”或无法确认安全替代选项，已停止任务")
+            raise BackendCancelled("事件只有诅咒饰品选项或无法确认安全替代选项，已停止任务")
         target = min(others, key=lambda p: abs(p[1] - unknown[1]))
-        log.info("单通模式：选择已确认的其他选项，避开“？？？”诅咒饰品")
+        log.info("选择已确认的其他事件选项，避开诅咒饰品（含“那一日的记录”）")
         auto.mouse_click(target[0], target[1])
         return True
 

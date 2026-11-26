@@ -1259,7 +1259,9 @@ class Mirror:
                 break
 
             # Check before generic retry fallbacks can click the first option.
-            if self.defense_for_solo and event_handling.click_option_avoiding_unknown():
+            if (self.defense_for_solo or cfg.backend == "playcover") and event_handling.click_option_avoiding_unknown(
+                recording_only=not self.defense_for_solo,
+            ):
                 event_chance -= 1
                 continue
 
