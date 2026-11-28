@@ -430,12 +430,13 @@ class Automation(metaclass=SingletonMeta):
 
         return True
 
-    def take_screenshot(self, gray: bool = True, *, max_age: float = 0.0) -> Image | None:
+    def take_screenshot(self, gray: bool = True, *, max_age: float = 0.0, recover: bool = True) -> Image | None:
         """
         截取当前屏幕并返回图像对象。
         Args:
             gray (bool): 是否将图像转换为灰度图，默认为True。
             max_age (float): PlayCover 只读检查可复用的帧龄；默认仍获取新帧。
+            recover (bool): 截图失败时是否允许重试并恢复游戏。
         Returns:
             Image: 截取当前屏幕的图像对象
         """
@@ -485,6 +486,8 @@ class Automation(metaclass=SingletonMeta):
                 else:
                     return None
             except Exception as e:
+                if not recover:
+                    raise
                 log.error(f"截图失败:{e}")
             if cfg.backend == "playcover":
                 session.cancel.wait(1)

@@ -56,6 +56,16 @@ def test_rgb_and_gray_observations_share_color_frame_without_capture_or_delay(ob
     session.cancel.wait.assert_not_called()
 
 
+def test_one_shot_capture_does_not_retry_or_restart_after_connection_loss(observation):
+    auto, session, capture, _ = observation
+    capture.side_effect = ConnectionRefusedError("game exited during capture")
+    with pytest.raises(ConnectionRefusedError, match="game exited"):
+        auto.take_screenshot(recover=False)
+    capture.assert_called_once_with(True)
+    session.cancel.wait.assert_not_called()
+    session.stop_game.assert_not_called()
+
+
 def test_six_read_only_requests_acquire_one_frame_without_extending_its_lifetime(observation, monkeypatch):
     auto, _, capture, module = observation
     auto.take_screenshot()

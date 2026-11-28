@@ -1,4 +1,4 @@
-"""Bound recovery of iOS network notices that close the game on confirmation."""
+"""Acknowledge iOS startup network notices and recover from verified exits."""
 
 import re
 import threading
@@ -96,24 +96,25 @@ def _ensure_process_identity(lifecycle):
     lifecycle.identity = identity
 
 
+def _reset_if_gameplay(session):
+    # Loading and title frames do not prove a successful login.
+    if any(auto.find_element(target) for target in (
+        "home/mail_assets.png", "mirror/road_in_mir/legend_assets.png", "battle/pause_assets.png",
+    )):
+        _reset(session)
+
+
 def recover_network_exit_notice():
     session = get_playcover_session()
     if getattr(session, "_network_startup_pending", False) is not True or auto.screenshot is None:
         return False
     point = _notice_position(auto.screenshot)
     if point is None:
-        # An unknown loading frame is not proof of successful login. Preserve
-        # the budget across init_game/retry/back_init_menu until gameplay is seen.
-        if any(auto.find_element(target) for target in (
-            "home/mail_assets.png", "mirror/road_in_mir/legend_assets.png", "battle/pause_assets.png",
-        )):
-            _reset(session)
+        _reset_if_gameplay(session)
         return False
 
     _ensure_process_identity(session.lifecycle)
-    failures = session._network_startup_failures + 1
-    session._network_startup_failures = failures
-    log.warning(f"启动时检测到网络不稳定退出弹窗，第 {failures}/{MAX_STARTUP_ATTEMPTS} 次失败")
+    log.info("已识别启动网络提示，确认后检查游戏是否自行退出")
     try:
         auto.mouse_click(*point)
     except OSError:
@@ -123,11 +124,26 @@ def recover_network_exit_notice():
     while session.lifecycle.process() is not None and time.monotonic() < deadline:
         session.input.check_cancel()
         worker_sleep(.25)
-    # The button may have already closed MaaTools; discard its old connection
-    # before using the existing verified-process shutdown fallback.
-    session.disconnect()
+    session.input.check_cancel()
     if session.lifecycle.process() is not None:
-        session.stop_game()
+        # The same dialog can dismiss into a successful login. A live process
+        # is not a failed launch. Use a fresh frame before returning to retry().
+        try:
+            image = auto.take_screenshot(recover=False)
+        except OSError:
+            image = None
+        if session.lifecycle.process() is not None:
+            if image is None or _notice_position(image) is not None:
+                raise BackendCancelled("启动网络提示确认后未能验证已关闭，游戏仍在运行，已停止当前任务")
+            _reset_if_gameplay(session)
+            log.info("启动网络提示已关闭，游戏仍在运行，继续登录")
+            return False
+
+    # Only a verified exit consumes a launch attempt.
+    failures = session._network_startup_failures + 1
+    session._network_startup_failures = failures
+    log.warning(f"确认网络提示后游戏已自行退出，第 {failures}/{MAX_STARTUP_ATTEMPTS} 次启动失败")
+    session.disconnect()
     auto.invalidate_screenshot_cache()
     session.input.check_cancel()
     if failures >= MAX_STARTUP_ATTEMPTS:
@@ -135,5 +151,5 @@ def recover_network_exit_notice():
         message = "游戏启动因网络不稳定连续失败 4 次，已关闭游戏并停止当前任务"
         log.error(message)
         raise BackendCancelled(message)
-    log.info("网络退出弹窗已确认，重新打开游戏")
+    log.info("游戏已自行退出，重新打开游戏")
     return True

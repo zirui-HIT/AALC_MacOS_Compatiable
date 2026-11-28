@@ -138,7 +138,7 @@ def test_new_task_owner_gets_a_fresh_budget(startup, monkeypatch):
     assert session._network_startup_failures == 0
 
 
-def test_repeated_visible_dialog_gets_one_click_then_verified_close_fallback(startup, monkeypatch):
+def test_persistent_notice_stops_without_closing_or_reopening_game(startup, monkeypatch):
     native, script, _, auto, session, state = startup
     auto.mouse_click.side_effect = None  # Confirmation was ignored or exit stalled.
 
@@ -149,10 +149,58 @@ def test_repeated_visible_dialog_gets_one_click_then_verified_close_fallback(sta
     monkeypatch.setattr(native.time, "monotonic", clock)
     from module.backends.base import BackendCancelled
 
-    with pytest.raises(BackendCancelled):
+    with pytest.raises(BackendCancelled, match="游戏仍在运行"):
         script.init_game()
-    assert session.start_game.call_count == auto.mouse_click.call_count == session.stop_game.call_count == 4
-    assert not state["running"]
+    session.start_game.assert_called_once()
+    auto.mouse_click.assert_called_once()
+    session.stop_game.assert_not_called()
+    session.disconnect.assert_not_called()
+    assert state["running"]
+    assert session._network_startup_failures == 0
+
+
+@pytest.mark.parametrize("ready", [True, False])
+def test_same_process_continues_login_if_notice_is_dismissed(startup, monkeypatch, ready):
+    native, script, _, auto, session, state = startup
+
+    def dismiss(*args):
+        # The login may already show the home page, or still be loading.
+        state["ready"] = ready
+        native._notice_position.return_value = None
+
+    auto.mouse_click.side_effect = dismiss
+    ticks = iter([0, native.EXIT_WAIT_SECONDS])
+    monkeypatch.setattr(native.time, "monotonic", lambda: next(ticks))
+
+    script.init_game()
+    session.start_game.assert_called_once()
+    auto.mouse_click.assert_called_once()
+    session.stop_game.assert_not_called()
+    session.disconnect.assert_not_called()
+    assert state["captures"] == 3  # Initial frame, retry frame, fresh post-confirmation frame.
+    assert state["running"]
+    assert session._network_startup_pending is not ready
+    assert session._network_startup_failures == 0
+
+
+def test_game_exits_during_post_confirmation_capture(startup, monkeypatch):
+    native, _, _, auto, session, state = startup
+    native.begin_startup(session)
+    state["running"] = True
+    auto.mouse_click.side_effect = None
+
+    def game_exits(*, recover):
+        assert recover is False
+        state["running"] = False
+        raise ConnectionRefusedError
+
+    auto.take_screenshot.side_effect = game_exits
+    ticks = iter([0, native.EXIT_WAIT_SECONDS])
+    monkeypatch.setattr(native.time, "monotonic", lambda: next(ticks))
+    assert native.recover_network_exit_notice()
+    assert session._network_startup_failures == 1
+    session.disconnect.assert_called_once()
+    session.stop_game.assert_not_called()
 
 
 def test_user_stop_during_exit_wait_cannot_relaunch_game(startup):

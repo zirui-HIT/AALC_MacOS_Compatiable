@@ -44,6 +44,21 @@
   ],
   "module/automation/automation.py": [
     {
+      "reason": "2026-11-28 PlayCover startup verification requires one fresh capture with ordinary screenshot restart explicitly disabled. The default capture and restart behavior is unchanged.",
+      "before": "    def take_screenshot(self, gray: bool = True, *, max_age: float = 0.0) -> Image | None:\n",
+      "after": "    def take_screenshot(self, gray: bool = True, *, max_age: float = 0.0, recover: bool = True) -> Image | None:\n"
+    },
+    {
+      "reason": "2026-11-28 PlayCover startup verification requires one fresh capture with ordinary screenshot restart explicitly disabled. The default capture and restart behavior is unchanged.",
+      "before": "            max_age (float): PlayCover 只读检查可复用的帧龄；默认仍获取新帧。\n",
+      "after": "            max_age (float): PlayCover 只读检查可复用的帧龄；默认仍获取新帧。\n            recover (bool): 截图失败时是否允许重试并恢复游戏。\n"
+    },
+    {
+      "reason": "2026-11-28 PlayCover startup verification requires one fresh capture with ordinary screenshot restart explicitly disabled. The default capture and restart behavior is unchanged.",
+      "before": "            except Exception as e:\n                log.error(f\"截图失败:{e}\")\n",
+      "after": "            except Exception as e:\n                if not recover:\n                    raise\n                log.error(f\"截图失败:{e}\")\n"
+    },
+    {
       "reason": "2026-11-19 user approved the first and second 1.6.2 batches: native back-variant recognition, reward verification and new mission/Pass/mail settings. Reuse the existing native resolver, sleep/cancellation, UI fields and original official reward loop; preserve unrelated tasks and team settings.",
       "before": "                        my_crop=my_crop,\n                        additional_stack=additional_stack,\n                    )\n                    if (not center and my_crop is None and sys.platform == \"darwin\" and cfg.game_profile == \"ios_en\"\n                            and path_manager.current_language == \"en\"):\n                        center = self._find_event_grade(target)\n",
       "after": "                        my_crop=my_crop,\n                        additional_stack=additional_stack,\n                    )\n                    if (not center and cfg.backend == \"playcover\" and target == \"home/back_assets.png\"):\n                        center = self.find_image_element(\n                            \"home/back2_assets.png\", threshold, model=model,\n                            my_crop=my_crop, additional_stack=additional_stack,\n                        )\n                    if (not center and my_crop is None and sys.platform == \"darwin\" and cfg.game_profile == \"ios_en\"\n                            and path_manager.current_language == \"en\"):\n                        center = self._find_event_grade(target)\n"
